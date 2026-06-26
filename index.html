@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZEEKR X — บันทึกการชาร์จ</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #12151b;
+    --card: #1a1e27;
+    --card2: #20252f;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --text2: #8b92a5;
+    --text3: #555d70;
+    --accent: #00d4aa;
+    --accent-dim: rgba(0,212,170,0.12);
+    --accent-dim2: rgba(0,212,170,0.06);
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --blue: #3b82f6;
+    --radius: 12px;
+    --radius-sm: 8px;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* Top bar */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 10px; }
+  .logo-badge {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .topbar-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .topbar-sub { font-size: 12px; color: var(--text3); }
+  .add-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity .15s;
+  }
+  .add-btn:hover { opacity: 0.85; }
+
+  /* Layout */
+  .main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  /* Stats row */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--text3); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+  .stat-unit { font-size: 11px; color: var(--text2); margin-top: 2px; }
+  .stat-accent .stat-value { color: var(--accent); }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-bar input, .filter-bar select {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    padding: 7px 11px;
+    font-size: 13px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .filter-bar input:focus, .filter-bar select:focus { border-color: var(--accent); }
+  .filter-bar input { flex: 1; min-width: 160px; }
+  .filter-bar select option { background: #1a1e27; }
+  .sort-btn {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    padding: 7px 11px;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .sort-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Session list */
+  .session-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    transition: border-color .15s;
+    cursor: pointer;
+  }
+  .session-card:hover { border-color: var(--border2); }
+  .session-card.expanded { border-color: var(--accent); }
+  .session-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .session-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .icon-ac { background: rgba(59,130,246,0.15); }
+  .icon-dc { background: rgba(0,212,170,0.12); }
+  .icon-home { background: rgba(245,158,11,0.12); }
+  .session-meta { flex: 1; }
+  .session-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .session-loc { font-size: 14px; font-weight: 600; color: var(--text); }
+  .session-date { font-size: 12px; color: var(--text3); }
+  .session-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .pill {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+  .pill-ac { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .pill-dc { background: var(--accent-dim); color: var(--accent); }
+  .pill-home { background: rgba(245,158,11,0.15); color: #fbbf24; }
+  .pill-free { background: rgba(34,197,94,0.12); color: #4ade80; }
+  .session-nums {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .sn-item { }
+  .sn-label { font-size: 10px; color: var(--text3); margin-bottom: 2px; }
+  .sn-val { font-size: 14px; font-weight: 600; color: var(--text); }
+  .sn-unit { font-size: 10px; color: var(--text2); }
+  .eff-bar-wrap { margin-top: 10px; }
+  .eff-bar-track {
+    height: 4px;
+    background: var(--border2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .eff-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--blue), var(--accent));
+    transition: width .4s ease;
+  }
+  .eff-label { font-size: 10px; color: var(--text3); margin-top: 4px; display: flex; justify-content: space-between; }
+  /* Expanded detail */
+  .session-detail {
+    display: none;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .session-card.expanded .session-detail { display: block; }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .detail-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-key { color: var(--text2); }
+  .detail-val { color: var(--text); font-weight: 500; }
+  .note-box {
+    background: var(--accent-dim2);
+    border: 1px solid rgba(0,212,170,0.15);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text2);
+    margin-top: 10px;
+  }
+  .session-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .action-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .action-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-title { font-size: 16px; color: var(--text2); margin-bottom: 6px; }
+  .empty-sub { font-size: 13px; }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--card2);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .modal-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-close {
+    background: none; border: none; color: var(--text3); font-size: 20px; cursor: pointer; line-height: 1;
+  }
+  .modal-close:hover { color: var(--text); }
+  .form-row { margin-bottom: 14px; }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 5px; letter-spacing: 0.03em; }
+  input[type=text], input[type=number], input[type=date], input[type=time], select, textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    padding: 8px 12px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; }
+  select option { background: #12151b; }
+  .charger-type-btns { display: flex; gap: 8px; }
+  .type-btn {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    padding: 9px 4px;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: center;
+    transition: all .15s;
+  }
+  .type-btn.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .eff-preview {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .eff-preview-num { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .eff-preview-label { font-size: 12px; color: var(--text3); }
+  .eff-preview-sub { font-size: 13px; color: var(--text2); margin-top: 2px; }
+  .modal-footer { display: flex; gap: 10px; margin-top: 20px; }
+  .save-btn {
+    flex: 1;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #000;
+    padding: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .save-btn:hover { opacity: .85; }
+  .cancel-btn {
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text2);
+    padding: 11px 20px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .cancel-btn:hover { border-color: var(--text2); }
+  .section-label {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    margin-top: 18px;
+  }
+  .section-label:first-child { margin-top: 0; }
+  @media (max-width: 600px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .session-nums { grid-template-columns: repeat(2, 1fr); }
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="logo-badge">ZEEKR X</span>
+    <div>
+      <div class="topbar-title">บันทึกการชาร์จ</div>
+      <div class="topbar-sub">Charge Session Log</div>
+    </div>
+  </div>
+  <button class="add-btn" onclick="openModal()">
+    <span style="font-size:18px;line-height:1">+</span> บันทึกการชาร์จ
+  </button>
+</div>
+
+<div class="main">
+
+  <!-- Stats -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card stat-accent">
+      <div class="stat-label">พลังงานรวม</div>
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-unit">kWh ทั้งหมด</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ชาร์จครั้งรวม</div>
+      <div class="stat-value" id="statCount">0</div>
+      <div class="stat-unit">ครั้ง</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ค่าไฟรวม</div>
+      <div class="stat-value" id="statCost">0</div>
+      <div class="stat-unit">บาท</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ประสิทธิภาพเฉลี่ย</div>
+      <div class="stat-value" id="statEff">—</div>
+      <div class="stat-unit">km/kWh เฉลี่ย</div>
+    </div>
+  </div>
+
+  <!-- Filter -->
+  <div class="filter-bar">
+    <input type="text" id="searchInput" placeholder="ค้นหาสถานที่..." oninput="render()">
+    <select id="filterType" onchange="render()">
+      <option value="">ทุกประเภท</option>
+      <option value="AC">AC ช้า</option>
+      <option value="DC">DC เร็ว</option>
+      <option value="Home">ที่บ้าน</option>
+    </select>
+    <button class="sort-btn" onclick="toggleSort()">
+      <span id="sortIcon">↓</span> <span id="sortLabel">วันที่ล่าสุด</span>
+    </button>
+  </div>
+
+  <!-- List -->
+  <div id="sessionList"></div>
+
+</div>
+
+<!-- Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modalTitle">บันทึกการชาร์จ</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="section-label">วันและเวลา</div>
+    <div class="form-row-2">
+      <div>
+        <label>วันที่</label>
+        <input type="date" id="fDate">
+      </div>
+      <div>
+        <label>เวลาเริ่ม</label>
+        <input type="time" id="fTimeStart">
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div>
+        <label>เวลาเสร็จ</label>
+        <input type="time" id="fTimeEnd">
+      </div>
+      <div>
+        <label>ระยะเวลา (นาที)</label>
+        <input type="number" id="fDuration" min="1" placeholder="คำนวณอัตโนมัติ">
+      </div>
+    </div>
+
+    <div class="section-label">ประเภทการชาร์จ</div>
+    <div class="charger-type-btns form-row" id="typeGroup">
+      <div class="type-btn selected" data-v="AC" onclick="selectType(this)">⚡ AC ช้า</div>
+      <div class="type-btn" data-v="DC" onclick="selectType(this)">🔋 DC เร็ว</div>
+      <div class="type-btn" data-v="Home" onclick="selectType(this)">🏠 ที่บ้าน</div>
+    </div>
+    <div class="form-row">
+      <label>สถานีชาร์จ / สถานที่</label>
+      <input type="text" id="fLocation" placeholder="เช่น EA Anywhere รังสิต, บ้าน, ห้าง...">
+    </div>
+    <div class="form-row-2">
+      <div>
+        <label>กำลังไฟชาร์จ (kW)</label>
+        <input type="number" id="fPower" min="0" step="0.1" placeholder="เช่น 7.4 / 50 / 100">
+      </div>
+      <div>
+        <label>ผู้ให้บริการ</label>
+        <input type="text" id="fProvider" placeholder="EA, PEA Volta, Bangchak...">
+      </div>
+    </div>
+
+    <div class="section-label">พลังงานและ SOC</div>
+    <div class="form-row-2">
+      <div>
+        <label>SOC เริ่ม (%)</label>
+        <input type="number" id="fSocStart" min="0" max="100" placeholder="เช่น 20">
+      </div>
+      <div>
+        <label>SOC สิ้นสุด (%)</label>
+        <input type="number" id="fSocEnd" min="0" max="100" placeholder="เช่น 80">
+      </div>
+    </div>
+    <div class="form-row-2">
+      <div>
+        <label>พลังงานที่ชาร์จได้ (kWh)</label>
+        <input type="number" id="fEnergy" min="0" step="0.01" placeholder="อ่านจากมิเตอร์" oninput="calcEff()">
+      </div>
+      <div>
+        <label>ระยะทางขับก่อนชาร์จ (km)</label>
+        <input type="number" id="fKm" min="0" step="0.1" placeholder="ตั้งแต่ชาร์จครั้งก่อน" oninput="calcEff()">
+      </div>
+    </div>
+    <div class="eff-preview" id="effPreview" style="display:none">
+      <div>
+        <div class="eff-preview-num" id="effNum">—</div>
+        <div class="eff-preview-label">km/kWh</div>
+      </div>
+      <div>
+        <div class="eff-preview-sub" id="effDesc">—</div>
+      </div>
+    </div>
+
+    <div class="section-label">ค่าใช้จ่าย</div>
+    <div class="form-row-2">
+      <div>
+        <label>ค่าไฟ (บาท)</label>
+        <input type="number" id="fCost" min="0" step="0.01" placeholder="0 = ฟรี">
+      </div>
+      <div>
+        <label>อัตราต่อ kWh (บาท)</label>
+        <input type="number" id="fRate" min="0" step="0.01" placeholder="เช่น 5.0">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>เลขไมล์ตอนชาร์จ (km)</label>
+      <input type="number" id="fOdo" min="0" placeholder="อ่านจากหน้าปัด">
+    </div>
+    <div class="form-row">
+      <label>หมายเหตุ</label>
+      <textarea id="fNote" placeholder="ประสบการณ์ สภาพอากาศ เทมเปอเรเจอร์ หรืออื่นๆ..."></textarea>
+    </div>
+
+    <div class="modal-footer">
+      <button class="cancel-btn" onclick="closeModal()">ยกเลิก</button>
+      <button class="save-btn" id="saveBtn" onclick="saveSession()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORE_KEY = 'zeekr_charge_log_v1';
+let sessions = [];
+let editId = null;
+let sortAsc = false;
+
+function load() {
+  try { sessions = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch(e) { sessions = []; }
+}
+function save() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(sessions));
+}
+
+function openModal(id) {
+  editId = id || null;
+  const m = document.getElementById('modalBackdrop');
+  m.classList.add('open');
+  document.getElementById('modalTitle').textContent = editId ? 'แก้ไขการชาร์จ' : 'บันทึกการชาร์จ';
+  clearForm();
+  if (editId) {
+    const s = sessions.find(x => x.id === editId);
+    if (s) fillForm(s);
+  } else {
+    const now = new Date();
+    document.getElementById('fDate').value = now.toISOString().slice(0,10);
+    document.getElementById('fTimeStart').value = now.toTimeString().slice(0,5);
+  }
+}
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.remove('open');
+  editId = null;
+}
+
+function clearForm() {
+  ['fDate','fTimeStart','fTimeEnd','fDuration','fLocation','fPower','fProvider',
+   'fSocStart','fSocEnd','fEnergy','fKm','fCost','fRate','fOdo','fNote'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  selectType(document.querySelector('[data-v="AC"]'));
+  document.getElementById('effPreview').style.display = 'none';
+}
+
+function fillForm(s) {
+  const set = (id,v) => { if(v!==undefined&&v!==null) document.getElementById(id).value = v; };
+  set('fDate', s.date);
+  set('fTimeStart', s.timeStart);
+  set('fTimeEnd', s.timeEnd);
+  set('fDuration', s.duration);
+  set('fLocation', s.location);
+  set('fPower', s.power);
+  set('fProvider', s.provider);
+  set('fSocStart', s.socStart);
+  set('fSocEnd', s.socEnd);
+  set('fEnergy', s.energy);
+  set('fKm', s.km);
+  set('fCost', s.cost);
+  set('fRate', s.rate);
+  set('fOdo', s.odo);
+  set('fNote', s.note);
+  const tb = document.querySelector(`[data-v="${s.type}"]`);
+  if (tb) selectType(tb);
+  calcEff();
+}
+
+function selectType(el) {
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function getType() {
+  const sel = document.querySelector('.type-btn.selected');
+  return sel ? sel.getAttribute('data-v') : 'AC';
+}
+
+function calcEff() {
+  const energy = parseFloat(document.getElementById('fEnergy').value);
+  const km = parseFloat(document.getElementById('fKm').value);
+  const prev = document.getElementById('effPreview');
+  if (energy > 0 && km > 0) {
+    const eff = km / energy;
+    document.getElementById('effNum').textContent = eff.toFixed(2);
+    let desc = '';
+    if (eff >= 7) desc = '🌟 ยอดเยี่ยม';
+    else if (eff >= 6) desc = '✅ ดีมาก';
+    else if (eff >= 5) desc = '👍 ดี';
+    else if (eff >= 4) desc = '😐 ปานกลาง';
+    else desc = '⚠️ ต่ำกว่าปกติ';
+    document.getElementById('effDesc').textContent = desc + ' (' + eff.toFixed(1) + ' km/kWh)';
+    prev.style.display = 'flex';
+  } else {
+    prev.style.display = 'none';
+  }
+}
+
+function calcDuration(s, e) {
+  if (!s || !e) return null;
+  const [sh,sm] = s.split(':').map(Number);
+  const [eh,em] = e.split(':').map(Number);
+  let mins = (eh*60+em) - (sh*60+sm);
+  if (mins < 0) mins += 24*60;
+  return mins > 0 ? mins : null;
+}
+
+function saveSession() {
+  const date = document.getElementById('fDate').value;
+  const location = document.getElementById('fLocation').value.trim();
+  if (!date || !location) {
+    alert('กรุณากรอก วันที่ และ สถานที่ชาร์จ');
+    return;
+  }
+  const tsStart = document.getElementById('fTimeStart').value;
+  const tsEnd = document.getElementById('fTimeEnd').value;
+  let dur = parseInt(document.getElementById('fDuration').value);
+  if (!dur && tsStart && tsEnd) dur = calcDuration(tsStart, tsEnd);
+
+  const s = {
+    id: editId || Date.now().toString(),
+    date,
+    timeStart: tsStart,
+    timeEnd: tsEnd,
+    duration: dur || null,
+    type: getType(),
+    location,
+    power: parseFloat(document.getElementById('fPower').value) || null,
+    provider: document.getElementById('fProvider').value.trim(),
+    socStart: parseInt(document.getElementById('fSocStart').value) || null,
+    socEnd: parseInt(document.getElementById('fSocEnd').value) || null,
+    energy: parseFloat(document.getElementById('fEnergy').value) || null,
+    km: parseFloat(document.getElementById('fKm').value) || null,
+    cost: parseFloat(document.getElementById('fCost').value) || 0,
+    rate: parseFloat(document.getElementById('fRate').value) || null,
+    odo: parseInt(document.getElementById('fOdo').value) || null,
+    note: document.getElementById('fNote').value.trim(),
+    createdAt: editId ? (sessions.find(x=>x.id===editId)||{}).createdAt : Date.now()
+  };
+  if (editId) {
+    const idx = sessions.findIndex(x => x.id === editId);
+    if (idx >= 0) sessions[idx] = s;
+  } else {
+    sessions.unshift(s);
+  }
+  save();
+  closeModal();
+  render();
+}
+
+function deleteSession(id) {
+  if (!confirm('ลบรายการนี้?')) return;
+  sessions = sessions.filter(x => x.id !== id);
+  save();
+  render();
+}
+
+function toggleSort() {
+  sortAsc = !sortAsc;
+  document.getElementById('sortIcon').textContent = sortAsc ? '↑' : '↓';
+  document.getElementById('sortLabel').textContent = sortAsc ? 'เก่าสุด' : 'วันที่ล่าสุด';
+  render();
+}
+
+function typeIcon(t) {
+  if (t === 'DC') return '🔋';
+  if (t === 'Home') return '🏠';
+  return '⚡';
+}
+function typePill(t) {
+  if (t === 'DC') return 'pill-dc';
+  if (t === 'Home') return 'pill-home';
+  return 'pill-ac';
+}
+function typeLabel(t) {
+  if (t === 'DC') return 'DC เร็ว';
+  if (t === 'Home') return 'ที่บ้าน';
+  return 'AC ช้า';
+}
+function typeCardClass(t) {
+  if (t === 'DC') return 'icon-dc';
+  if (t === 'Home') return 'icon-home';
+  return 'icon-ac';
+}
+function fmt(v, dec, unit) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return Number(v).toFixed(dec) + (unit ? ' '+unit : '');
+}
+function fmtDate(d) {
+  if (!d) return '—';
+  const [y,m,day] = d.split('-');
+  const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return `${parseInt(day)} ${months[parseInt(m)-1]} ${parseInt(y)+543}`;
+}
+function fmtDur(m) {
+  if (!m) return '—';
+  if (m < 60) return m + ' นาที';
+  return Math.floor(m/60) + 'ชม. ' + (m%60 ? (m%60)+'น.' : '');
+}
+
+function render() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const ft = document.getElementById('filterType').value;
+  let list = sessions.filter(s => {
+    const matchQ = !q || (s.location||'').toLowerCase().includes(q) || (s.provider||'').toLowerCase().includes(q) || (s.note||'').toLowerCase().includes(q);
+    const matchT = !ft || s.type === ft;
+    return matchQ && matchT;
+  });
+  list = [...list].sort((a,b) => {
+    const da = a.date + (a.timeStart||'');
+    const db = b.date + (b.timeStart||'');
+    return sortAsc ? da.localeCompare(db) : db.localeCompare(da);
+  });
+
+  // Stats from all sessions
+  const totalEnergy = sessions.reduce((s,x) => s + (x.energy||0), 0);
+  const totalCost = sessions.reduce((s,x) => s + (x.cost||0), 0);
+  const effSessions = sessions.filter(x => x.energy > 0 && x.km > 0);
+  const avgEff = effSessions.length ? effSessions.reduce((s,x) => s + x.km/x.energy, 0) / effSessions.length : null;
+  document.getElementById('statTotal').textContent = totalEnergy.toFixed(1);
+  document.getElementById('statCount').textContent = sessions.length;
+  document.getElementById('statCost').textContent = totalCost.toFixed(0);
+  document.getElementById('statEff').textContent = avgEff ? avgEff.toFixed(2) : '—';
+
+  const el = document.getElementById('sessionList');
+  if (list.length === 0) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">🔋</div>
+      <div class="empty-title">${sessions.length === 0 ? 'ยังไม่มีรายการชาร์จ' : 'ไม่พบรายการที่ตรงกัน'}</div>
+      <div class="empty-sub">${sessions.length === 0 ? 'กดปุ่ม "บันทึกการชาร์จ" เพื่อเพิ่มรายการแรก' : 'ลองเปลี่ยนคำค้นหาหรือตัวกรอง'}</div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(s => {
+    const eff = (s.energy > 0 && s.km > 0) ? (s.km / s.energy) : null;
+    const effPct = eff ? Math.min(100, (eff / 8) * 100) : 0;
+    const isFree = s.cost === 0;
+    return `<div class="session-card" id="card-${s.id}" onclick="toggleCard('${s.id}')">
+      <div class="session-header">
+        <div class="session-icon ${typeCardClass(s.type)}">${typeIcon(s.type)}</div>
+        <div class="session-meta">
+          <div class="session-top">
+            <div class="session-loc">${s.location || '—'}</div>
+            <div class="session-date">${fmtDate(s.date)}</div>
+          </div>
+          <div class="session-pills">
+            <span class="pill ${typePill(s.type)}">${typeLabel(s.type)}</span>
+            ${s.power ? `<span class="pill" style="background:rgba(255,255,255,0.06);color:var(--text2)">${s.power} kW</span>` : ''}
+            ${s.provider ? `<span class="pill" style="background:rgba(255,255,255,0.06);color:var(--text2)">${s.provider}</span>` : ''}
+            ${isFree ? `<span class="pill pill-free">ฟรี</span>` : ''}
+          </div>
+          <div class="session-nums">
+            <div class="sn-item">
+              <div class="sn-label">พลังงาน</div>
+              <div class="sn-val">${s.energy !== null ? s.energy.toFixed(2) : '—'} <span class="sn-unit">kWh</span></div>
+            </div>
+            <div class="sn-item">
+              <div class="sn-label">SOC</div>
+              <div class="sn-val">${s.socStart !== null ? s.socStart : '—'}→${s.socEnd !== null ? s.socEnd+'%' : '—'}</div>
+            </div>
+            <div class="sn-item">
+              <div class="sn-label">ค่าไฟ</div>
+              <div class="sn-val">${s.cost > 0 ? '฿'+s.cost.toFixed(0) : isFree ? 'ฟรี' : '—'}</div>
+            </div>
+            <div class="sn-item">
+              <div class="sn-label">ประสิทธิภาพ</div>
+              <div class="sn-val" style="color:${eff ? (eff>=6?'var(--accent)':eff>=4?'var(--warn)':'var(--danger)') : 'var(--text3)'}">${eff ? eff.toFixed(2) : '—'} <span class="sn-unit">km/kWh</span></div>
+            </div>
+          </div>
+          ${eff ? `<div class="eff-bar-wrap">
+            <div class="eff-bar-track"><div class="eff-bar-fill" style="width:${effPct.toFixed(0)}%"></div></div>
+            <div class="eff-label"><span>0</span><span>4</span><span>6</span><span>8+ km/kWh</span></div>
+          </div>` : ''}
+        </div>
+      </div>
+      <div class="session-detail">
+        <div class="detail-grid">
+          <div>
+            ${s.timeStart ? `<div class="detail-row"><span class="detail-key">เริ่ม</span><span class="detail-val">${s.timeStart}${s.timeEnd?' – '+s.timeEnd:''}</span></div>` : ''}
+            ${s.duration ? `<div class="detail-row"><span class="detail-key">ระยะเวลา</span><span class="detail-val">${fmtDur(s.duration)}</span></div>` : ''}
+            ${s.km ? `<div class="detail-row"><span class="detail-key">ระยะทางก่อนชาร์จ</span><span class="detail-val">${s.km.toFixed(1)} km</span></div>` : ''}
+            ${s.odo ? `<div class="detail-row"><span class="detail-key">เลขไมล์</span><span class="detail-val">${s.odo.toLocaleString()} km</span></div>` : ''}
+          </div>
+          <div>
+            ${s.rate ? `<div class="detail-row"><span class="detail-key">อัตรา/kWh</span><span class="detail-val">฿${s.rate.toFixed(2)}</span></div>` : ''}
+            ${s.cost > 0 ? `<div class="detail-row"><span class="detail-key">ค่าไฟรวม</span><span class="detail-val">฿${s.cost.toFixed(2)}</span></div>` : ''}
+            ${s.energy && s.cost > 0 ? `<div class="detail-row"><span class="detail-key">ต้นทุน/km</span><span class="detail-val">${s.km ? '฿'+(s.cost/s.km).toFixed(2) : '—'}</span></div>` : ''}
+          </div>
+        </div>
+        ${s.note ? `<div class="note-box">${s.note}</div>` : ''}
+        <div class="session-actions">
+          <button class="action-btn" onclick="event.stopPropagation();openModal('${s.id}')">✏️ แก้ไข</button>
+          <button class="action-btn danger" onclick="event.stopPropagation();deleteSession('${s.id}')">🗑 ลบ</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCard(id) {
+  const card = document.getElementById('card-'+id);
+  card.classList.toggle('expanded');
+}
+
+// auto-calc duration
+document.getElementById('fTimeEnd').addEventListener('input', () => {
+  const s = document.getElementById('fTimeStart').value;
+  const e = document.getElementById('fTimeEnd').value;
+  const d = calcDuration(s, e);
+  if (d) document.getElementById('fDuration').value = d;
+});
+
+// close on backdrop click
+document.getElementById('modalBackdrop').addEventListener('click', e => {
+  if (e.target === document.getElementById('modalBackdrop')) closeModal();
+});
+
+load();
+render();
+</script>
+</body>
+</html>
