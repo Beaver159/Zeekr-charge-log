@@ -356,6 +356,86 @@
     margin-top: 18px;
   }
   .section-label:first-child { margin-top: 0; }
+  /* Scan slip */
+  .scan-zone {
+    border: 2px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 16px;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+  }
+  .scan-zone:hover { border-color: var(--accent); background: var(--accent-dim2); }
+  .scan-zone.dragging { border-color: var(--accent); background: var(--accent-dim); }
+  .scan-icon { font-size: 28px; margin-bottom: 6px; }
+  .scan-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .scan-sub { font-size: 12px; color: var(--text3); }
+  #scanFileInput { display: none; }
+  .scan-preview {
+    display: none;
+    margin-bottom: 14px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    position: relative;
+  }
+  .scan-preview img { width: 100%; max-height: 200px; object-fit: contain; background: #000; border-radius: var(--radius-sm); }
+  .scan-preview-clear {
+    position: absolute; top: 6px; right: 6px;
+    background: rgba(0,0,0,0.6); border: none; border-radius: 50%;
+    color: #fff; width: 24px; height: 24px; cursor: pointer; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .scan-loading {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(0,212,170,0.2);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .spin {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(0,212,170,0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .scan-result {
+    display: none;
+    background: var(--accent-dim2);
+    border: 1px solid rgba(0,212,170,0.2);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--text2);
+  }
+  .scan-result-title { font-weight: 600; color: var(--accent); margin-bottom: 4px; font-size: 13px; }
+  .api-key-row {
+    display: flex; gap: 8px; align-items: center; margin-bottom: 16px;
+  }
+  .api-key-row input {
+    flex: 1; font-size: 13px; padding: 7px 10px;
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text); outline: none;
+    font-family: monospace;
+  }
+  .api-key-row input:focus { border-color: var(--accent); }
+  .api-key-save {
+    background: var(--surface); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text2); padding: 7px 10px;
+    font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .api-key-save:hover { border-color: var(--accent); color: var(--accent); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   @media (max-width: 600px) {
     .stats-grid { grid-template-columns: repeat(2, 1fr); }
     .session-nums { grid-template-columns: repeat(2, 1fr); }
@@ -431,6 +511,36 @@
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
 
+    <!-- API Key -->
+    <div style="margin-bottom:4px">
+      <label style="margin-bottom:5px;display:block">Claude API Key <span style="color:var(--text3);font-size:11px">(เก็บในเครื่องเท่านั้น)</span></label>
+      <div class="api-key-row">
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." autocomplete="off">
+        <button class="api-key-save" onclick="saveApiKey()">บันทึก</button>
+      </div>
+    </div>
+
+    <!-- Scan zone -->
+    <div class="scan-zone" id="scanZone" onclick="document.getElementById('scanFileInput').click()" ondrop="handleDrop(event)" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)">
+      <div class="scan-icon">📷</div>
+      <div class="scan-title">สแกนสลิปการชาร์จ</div>
+      <div class="scan-sub">แตะเพื่อเลือกรูป หรือลากมาวางที่นี่</div>
+      <input type="file" id="scanFileInput" accept="image/*" onchange="handleFileSelect(event)">
+    </div>
+    <div class="scan-preview" id="scanPreview">
+      <img id="scanImg" src="" alt="สลิป">
+      <button class="scan-preview-clear" onclick="clearScan()">✕</button>
+    </div>
+    <div class="scan-loading" id="scanLoading">
+      <div class="spin"></div>
+      <span>กำลังอ่านสลิป...</span>
+    </div>
+    <div class="scan-result" id="scanResult">
+      <div class="scan-result-title">✅ อ่านสลิปสำเร็จ — กรอกข้อมูลอัตโนมัติแล้ว</div>
+      <div id="scanResultDetail"></div>
+    </div>
+
+    <hr class="divider">
     <div class="section-label">วันและเวลา</div>
     <div class="form-row-2">
       <div>
@@ -832,7 +942,140 @@ function toggleCard(id) {
   card.classList.toggle('expanded');
 }
 
-// auto-calc duration
+function saveApiKey() {
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if (k) { localStorage.setItem('zeekr_claude_key', k); alert('บันทึก API Key แล้ว'); }
+}
+function loadApiKey() {
+  const k = localStorage.getItem('zeekr_claude_key') || '';
+  if (k) document.getElementById('apiKeyInput').value = k;
+}
+
+let scanBase64 = null;
+let scanMime = null;
+
+function handleDragOver(e) { e.preventDefault(); document.getElementById('scanZone').classList.add('dragging'); }
+function handleDragLeave(e) { document.getElementById('scanZone').classList.remove('dragging'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('scanZone').classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) processImage(file);
+}
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) processImage(file);
+  e.target.value = '';
+}
+
+function processImage(file) {
+  scanMime = file.type;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const dataUrl = ev.target.result;
+    scanBase64 = dataUrl.split(',')[1];
+    document.getElementById('scanImg').src = dataUrl;
+    document.getElementById('scanPreview').style.display = 'block';
+    document.getElementById('scanResult').style.display = 'none';
+    runScan();
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearScan() {
+  scanBase64 = null; scanMime = null;
+  document.getElementById('scanPreview').style.display = 'none';
+  document.getElementById('scanResult').style.display = 'none';
+  document.getElementById('scanLoading').style.display = 'none';
+}
+
+async function runScan() {
+  const apiKey = document.getElementById('apiKeyInput').value.trim() || localStorage.getItem('zeekr_claude_key') || '';
+  if (!apiKey) { alert('กรุณากรอก Claude API Key ก่อน'); return; }
+  if (!scanBase64) return;
+
+  document.getElementById('scanLoading').style.display = 'flex';
+  document.getElementById('scanResult').style.display = 'none';
+
+  const prompt = `อ่านข้อมูลจากสลิปการชาร์จรถ EV นี้ และตอบกลับเป็น JSON เท่านั้น ไม่มีข้อความอื่น:
+{
+  "date": "YYYY-MM-DD",
+  "timeStart": "HH:MM",
+  "timeEnd": "HH:MM",
+  "durationMinutes": number หรือ null,
+  "energy": number (kWh) หรือ null,
+  "km": number (กม.) หรือ null,
+  "cost": number (บาท รวม VAT) หรือ null,
+  "provider": "ชื่อผู้ให้บริการ เช่น EA Anywhere",
+  "location": "ชื่อสถานี ถ้ามี",
+  "type": "AC" หรือ "DC" หรือ "Home",
+  "note": "ข้อมูลพิเศษ เช่น Off-Peak, Peak"
+}
+วันที่ในสลิปอาจเป็น พ.ศ. ให้แปลงเป็น ค.ศ. ก่อน`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: scanMime, data: scanBase64 } },
+            { type: 'text', text: prompt }
+          ]
+        }]
+      })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const text = data.content.map(c => c.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    fillFromScan(parsed);
+  } catch(err) {
+    document.getElementById('scanLoading').style.display = 'none';
+    alert('ไม่สามารถอ่านสลิปได้: ' + err.message);
+  }
+}
+
+function fillFromScan(d) {
+  document.getElementById('scanLoading').style.display = 'none';
+  const set = (id, v) => { if (v !== null && v !== undefined && v !== '') document.getElementById(id).value = v; };
+  set('fDate', d.date);
+  set('fTimeStart', d.timeStart);
+  set('fTimeEnd', d.timeEnd);
+  set('fDuration', d.durationMinutes);
+  set('fEnergy', d.energy);
+  set('fKm', d.km);
+  set('fCost', d.cost);
+  set('fLocation', d.location || d.provider || '');
+  set('fProvider', d.provider);
+  set('fNote', d.note);
+  if (d.type) {
+    const tb = document.querySelector(`[data-v="${d.type}"]`);
+    if (tb) selectType(tb);
+  }
+  calcEff();
+
+  const details = [
+    d.date ? `วันที่ ${d.date}` : null,
+    d.energy ? `${d.energy} kWh` : null,
+    d.km ? `${d.km} กม.` : null,
+    d.cost ? `฿${d.cost}` : null,
+    d.provider || null,
+  ].filter(Boolean).join(' · ');
+  document.getElementById('scanResultDetail').textContent = details;
+  document.getElementById('scanResult').style.display = 'block';
+}
+
+
 document.getElementById('fTimeEnd').addEventListener('input', () => {
   const s = document.getElementById('fTimeStart').value;
   const e = document.getElementById('fTimeEnd').value;
@@ -847,6 +1090,7 @@ document.getElementById('modalBackdrop').addEventListener('click', e => {
 
 load();
 render();
+loadApiKey();
 </script>
 </body>
 </html>
