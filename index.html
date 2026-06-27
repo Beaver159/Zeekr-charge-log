@@ -513,9 +513,9 @@
 
     <!-- API Key -->
     <div style="margin-bottom:4px">
-      <label style="margin-bottom:5px;display:block">Claude API Key <span style="color:var(--text3);font-size:11px">(เก็บในเครื่องเท่านั้น)</span></label>
+      <label style="margin-bottom:5px;display:block">Gemini API Key <span style="color:var(--text3);font-size:11px">(ฟรี · เก็บในเครื่องเท่านั้น)</span></label>
       <div class="api-key-row">
-        <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." autocomplete="off">
+        <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off">
         <button class="api-key-save" onclick="saveApiKey()">บันทึก</button>
       </div>
     </div>
@@ -944,10 +944,10 @@ function toggleCard(id) {
 
 function saveApiKey() {
   const k = document.getElementById('apiKeyInput').value.trim();
-  if (k) { localStorage.setItem('zeekr_claude_key', k); alert('บันทึก API Key แล้ว'); }
+  if (k) { localStorage.setItem('zeekr_gemini_key', k); alert('บันทึก API Key แล้ว'); }
 }
 function loadApiKey() {
-  const k = localStorage.getItem('zeekr_claude_key') || '';
+  const k = localStorage.getItem('zeekr_gemini_key') || '';
   if (k) document.getElementById('apiKeyInput').value = k;
 }
 
@@ -990,52 +990,34 @@ function clearScan() {
 }
 
 async function runScan() {
-  const apiKey = document.getElementById('apiKeyInput').value.trim() || localStorage.getItem('zeekr_claude_key') || '';
-  if (!apiKey) { alert('กรุณากรอก Claude API Key ก่อน'); return; }
+  const apiKey = document.getElementById('apiKeyInput').value.trim() || localStorage.getItem('zeekr_gemini_key') || '';
+  if (!apiKey) { alert('กรุณากรอก Gemini API Key ก่อน\nรับฟรีได้ที่ aistudio.google.com'); return; }
   if (!scanBase64) return;
 
   document.getElementById('scanLoading').style.display = 'flex';
   document.getElementById('scanResult').style.display = 'none';
 
   const prompt = `อ่านข้อมูลจากสลิปการชาร์จรถ EV นี้ และตอบกลับเป็น JSON เท่านั้น ไม่มีข้อความอื่น:
-{
-  "date": "YYYY-MM-DD",
-  "timeStart": "HH:MM",
-  "timeEnd": "HH:MM",
-  "durationMinutes": number หรือ null,
-  "energy": number (kWh) หรือ null,
-  "km": number (กม.) หรือ null,
-  "cost": number (บาท รวม VAT) หรือ null,
-  "provider": "ชื่อผู้ให้บริการ เช่น EA Anywhere",
-  "location": "ชื่อสถานี ถ้ามี",
-  "type": "AC" หรือ "DC" หรือ "Home",
-  "note": "ข้อมูลพิเศษ เช่น Off-Peak, Peak"
-}
-วันที่ในสลิปอาจเป็น พ.ศ. ให้แปลงเป็น ค.ศ. ก่อน`;
+{"date":"YYYY-MM-DD","timeStart":"HH:MM","timeEnd":"HH:MM","durationMinutes":null,"energy":null,"km":null,"cost":null,"provider":"","location":"","type":"AC","note":""}
+กฎ: date ต้องเป็น ค.ศ. (ถ้าสลิปเป็น พ.ศ. ให้ลบ 543), cost ให้ใช้ยอดรวม VAT, type คือ AC หรือ DC หรือ Home`;
 
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 1000,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: scanMime, data: scanBase64 } },
-            { type: 'text', text: prompt }
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: scanMime, data: scanBase64 } },
+            { text: prompt }
           ]
-        }]
+        }],
+        generationConfig: { temperature: 0, maxOutputTokens: 1000 }
       })
     });
     const data = await res.json();
     if (data.error) throw new Error(data.error.message);
-    const text = data.content.map(c => c.text || '').join('');
+    const text = data.candidates[0].content.parts[0].text;
     const clean = text.replace(/```json|```/g, '').trim();
     const parsed = JSON.parse(clean);
     fillFromScan(parsed);
